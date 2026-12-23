@@ -93,7 +93,7 @@ QZONE_SECURE_COOKIES=false
 
 ## 源码开发
 
-前端：
+前端使用 Node.js 22.12 或更新的 22.x 版本，与 CI 和容器保持一致。
 
 ```bash
 cd frontend

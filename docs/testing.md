@@ -20,6 +20,12 @@
 | 场景安全 | 阶段映射测试；静态扫描禁止场景层访问 API、存储和使用行内样式 | 检查 WebGL、静态降级、减少动态效果和生产 CSP 控制台 |
 | 回滚隔离 | 容器构建与健康检查 | 回滚镜像标签，并确认同机其他站点不受影响 |
 
+## 升级依赖时的回归检查
+
+- 在 `frontend/` 执行 `npm ci`、`npm test` 和 `npm run build`。`@vue/test-utils` 通过 `js-beautify` 引入文件匹配工具。当前只在这条依赖链中约束 `glob` 与 `editorconfig` 的版本。上游支持这些版本后可移除覆盖，并用 `npm ls glob minimatch editorconfig` 复核最终依赖树。
+- 在 `backend/` 执行 `cargo test --locked export::tests`。测试用跨越多个 64 KiB 缓冲区的模拟文件，解压后逐字节核对中文路径、媒体数据与文本内容，分别检查媒体原样存储和文本压缩。ZIP 库版本与导出清单中的 `formatVersion` 独立。
+- 容器任务会从当前提交构建并启动临时镜像，检查 `/api/health` 和首页挂载点，结束后移除测试容器。
+
 ## 最近一次公开核验
 
 2026 年 9 月 7 日在不使用真实 QQ 账号或真实归档数据的前提下完成：
