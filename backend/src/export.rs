@@ -277,8 +277,54 @@ mod tests {
     use serde_json::json;
     use tempfile::tempdir;
 
-    use super::package_blocking;
+    use super::{package_blocking, write_zip};
     use crate::{database, job::JobRuntime, model::JobStatus, tokens::token_hash};
+
+    #[test]
+    fn zip_preserves_text_and_nested_media_across_buffer_boundaries() {
+        use std::io::Read;
+
+        let workspace = tempdir().unwrap();
+        let staging = workspace.path().join("staging");
+        let media = workspace.path().join("media");
+        std::fs::create_dir(&staging).unwrap();
+        std::fs::create_dir_all(media.join("album")).unwrap();
+
+        let text = "一页模拟动态\n".repeat(8192);
+        let bytes: Vec<u8> = (0..=255).cycle().take(131_073).collect();
+        std::fs::write(staging.join("records.txt"), &text).unwrap();
+        std::fs::write(media.join("album/照片.bin"), &bytes).unwrap();
+
+        let target = workspace.path().join("export.zip");
+        write_zip(
+            &target,
+            &staging,
+            &media,
+            &tokio_util::sync::CancellationToken::new(),
+        )
+        .unwrap();
+
+        let mut archive = zip::ZipArchive::new(std::fs::File::open(target).unwrap()).unwrap();
+        assert_eq!(archive.len(), 2);
+        for (name, method, expected) in [
+            (
+                "records.txt",
+                zip::CompressionMethod::Deflated,
+                text.as_bytes(),
+            ),
+            (
+                "media/album/照片.bin",
+                zip::CompressionMethod::Stored,
+                bytes.as_slice(),
+            ),
+        ] {
+            let mut entry = archive.by_name(name).unwrap();
+            assert_eq!(entry.compression(), method);
+            let mut contents = Vec::new();
+            entry.read_to_end(&mut contents).unwrap();
+            assert_eq!(contents, expected);
+        }
+    }
 
     #[test]
     fn package_contains_offline_viewer_raw_data_and_sqlite() {
